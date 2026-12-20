@@ -17,12 +17,14 @@ public enum TaskStatus {
     }
 
     public static TaskStatus fromValue(String value) {
-        if (value == null) {
+        if (value == null || value.isBlank()) {
             throw new IllegalArgumentException("Значение статуса не может быть пустым");
         }
 
+        String normalizedValue = value.strip();
+
         for (TaskStatus status : values()) {
-            if (status.value.equalsIgnoreCase(value.trim())) {
+            if (status.value.equalsIgnoreCase(normalizedValue)) {
                 return status;
             }
         }

@@ -44,12 +44,15 @@ public class Task {
     }
 
     public void markInProgress() {
-        this.status = TaskStatus.IN_PROGRESS;
-        this.updatedAt = Instant.now();
+        updateStatus(TaskStatus.IN_PROGRESS);
     }
 
     public void markDone() {
-        this.status = TaskStatus.DONE;
+        updateStatus(TaskStatus.DONE);
+    }
+
+    private void updateStatus(TaskStatus status) {
+        this.status = status;
         this.updatedAt = Instant.now();
     }
 
@@ -61,8 +64,8 @@ public class Task {
         return description.strip();
     }
 
-    private static Long validateId(Long id) {
-        if (id == null || id <= 0) {
+    private static long validateId(long id) {
+        if (id <= 0) {
             throw new IllegalArgumentException("Идентификатор должен быть строго больше нуля");
         }
 
