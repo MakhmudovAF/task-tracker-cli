@@ -1,8 +1,13 @@
 package tasktracker;
 
-class Main {
+import tasktracker.cli.TaskCli;
+
+public class Main {
 
     public static void main(String[] args) {
-        System.out.println("Task Tracker CLI");
+        TaskCli cli = new TaskCli();
+        int exitCode = cli.run(args);
+
+        System.exit(exitCode);
     }
 }
