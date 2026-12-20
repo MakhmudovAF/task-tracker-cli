@@ -3,6 +3,7 @@ package tasktracker.cli;
 import tasktracker.exception.RepositoryException;
 import tasktracker.exception.TaskNotFoundException;
 import tasktracker.model.Task;
+import tasktracker.model.TaskChangeResult;
 import tasktracker.model.TaskFilter;
 import tasktracker.service.TaskService;
 import tasktracker.util.TaskValidator;
@@ -32,6 +33,7 @@ public class TaskCli {
                 case ADD -> handleAdd(args);
                 case UPDATE -> handleUpdate(args);
                 case DELETE -> handleDelete(args);
+                case MARK_TODO -> handleMarkTodo(args);
                 case MARK_IN_PROGRESS -> handleMarkInProgress(args);
                 case MARK_DONE -> handleMarkDone(args);
                 case LIST -> handleList(args);
@@ -61,9 +63,13 @@ public class TaskCli {
 
         long id = parseId(args[1]);
 
-        Task task = service.updateTask(id, args[2]);
+        TaskChangeResult result = service.updateTask(id, args[2]);
 
-        System.out.println("Задача успешно обновлена (ID: " + task.getId() + ")");
+        if (result.changed()) {
+            System.out.println("Задача успешно обновлена (ID: " + id + ")");
+        } else {
+            System.out.println("Описание задачи не изменилось (ID: " + id + ")");
+        }
     }
 
     private void handleDelete(String[] args) {
@@ -76,12 +82,20 @@ public class TaskCli {
         System.out.println("Задача успешно удалена (ID: " + id + ")");
     }
 
+    private void handleMarkTodo(String[] args) {
+        validateArgs(args, 2, "mark-todo <id>");
+
+        long id = parseId(args[1]);
+
+        printStatusChangeResult(service.markTodo(id));
+    }
+
     private void handleMarkInProgress(String[] args) {
         validateArgs(args, 2, "mark-in-progress <id>");
 
         long id = parseId(args[1]);
 
-        System.out.println("Перевод задачи " + id + " в работу");
+        printStatusChangeResult(service.markInProgress(id));
     }
 
     private void handleMarkDone(String[] args) {
@@ -89,7 +103,7 @@ public class TaskCli {
 
         long id = parseId(args[1]);
 
-        System.out.println("Завершение задачи: " + id);
+        printStatusChangeResult(service.markDone(id));
     }
 
     private void handleList(String[] args) {
@@ -110,6 +124,16 @@ public class TaskCli {
         validateArgs(args, 1, "help");
 
         printHelp();
+    }
+
+    private static void printStatusChangeResult(TaskChangeResult result) {
+        long id = result.task().getId();
+
+        if (result.changed()) {
+            System.out.println("Статус задачи успешно изменён (ID: " + id + ")");
+        } else {
+            System.out.println("Задача уже имеет указанный статус (ID: " + id + ")");
+        }
     }
 
     private static void validateArgs(String[] args, int expectedCount, String usage) {
@@ -138,6 +162,7 @@ public class TaskCli {
                   add "description"
                   update <id> "description"
                   delete <id>
+                  mark-todo <id>
                   mark-in-progress <id>
                   mark-done <id>
                   list

@@ -2,6 +2,7 @@ package tasktracker.service;
 
 import tasktracker.exception.TaskNotFoundException;
 import tasktracker.model.Task;
+import tasktracker.model.TaskChangeResult;
 import tasktracker.model.TaskFilter;
 import tasktracker.model.TaskStatistics;
 import tasktracker.model.TaskStatus;
@@ -42,18 +43,12 @@ public class TaskService {
         return findTaskOrThrow(id);
     }
 
-    public Task updateTask(long id, String description) {
+    public TaskChangeResult updateTask(long id, String description) {
         TaskValidator.validateId(id);
 
         String validatedDescription = TaskValidator.validateDescription(description);
 
-        Task task = findTaskOrThrow(id);
-
-        if (task.updateDescription(validatedDescription)) {
-            repository.save(task);
-        }
-
-        return task;
+        return modifyTask(id, task -> task.updateDescription(validatedDescription));
     }
 
     public void deleteTask(long id) {
@@ -62,6 +57,18 @@ public class TaskService {
         if (!repository.deleteById(id)) {
             throw new TaskNotFoundException(id);
         }
+    }
+
+    public TaskChangeResult markTodo(long id) {
+        return modifyTask(id, Task::markTodo);
+    }
+
+    public TaskChangeResult markInProgress(long id) {
+        return modifyTask(id, Task::markInProgress);
+    }
+
+    public TaskChangeResult markDone(long id) {
+        return modifyTask(id, Task::markDone);
     }
 
     public List<Task> listTasks() {
@@ -110,6 +117,22 @@ public class TaskService {
                 counts.getOrDefault(TaskStatus.IN_PROGRESS, 0L),
                 counts.getOrDefault(TaskStatus.DONE, 0L)
         );
+    }
+
+    private TaskChangeResult modifyTask(long id, Predicate<Task> operation) {
+        TaskValidator.validateId(id);
+
+        Objects.requireNonNull(operation, "Операция не должна быть null");
+
+        Task task = findTaskOrThrow(id);
+
+        boolean changed = operation.test(task);
+
+        if (changed) {
+            repository.save(task);
+        }
+
+        return new TaskChangeResult(task, changed);
     }
 
     private Task findTaskOrThrow(long id) {
