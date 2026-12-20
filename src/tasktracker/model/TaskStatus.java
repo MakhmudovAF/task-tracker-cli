@@ -18,7 +18,7 @@ public enum TaskStatus {
 
     public static TaskStatus fromValue(String value) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("Статус не может быть пустым");
+            throw new IllegalArgumentException("Статус не должен быть пустым");
         }
 
         String normalizedValue = value.strip();

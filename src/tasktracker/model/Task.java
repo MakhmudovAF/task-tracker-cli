@@ -8,9 +8,13 @@ import java.util.Objects;
 public class Task {
 
     private final long id;
+
     private String description;
+
     private TaskStatus status;
+
     private final Instant createdAt;
+
     private Instant updatedAt;
 
     public Task(long id, String description) {
@@ -69,9 +73,17 @@ public class Task {
         return updatedAt;
     }
 
-    public void updateDescription(String description) {
-        this.description = TaskValidator.validateDescription(description);
+    public boolean updateDescription(String description) {
+        String validatedDescription = TaskValidator.validateDescription(description);
+
+        if (this.description.equals(validatedDescription)) {
+            return false;
+        }
+
+        this.description = validatedDescription;
         this.updatedAt = Instant.now();
+
+        return true;
     }
 
     public void markInProgress() {

@@ -20,6 +20,7 @@ import java.util.Optional;
 public class JsonTaskRepository implements TaskRepository {
 
     private final Path filePath;
+
     private final JsonMapper mapper;
 
     public JsonTaskRepository(Path filePath) {
@@ -32,6 +33,10 @@ public class JsonTaskRepository implements TaskRepository {
                 .normalize();
 
         this.mapper = Objects.requireNonNull(mapper, "JsonMapper не должен быть null");
+
+        if (this.filePath.getParent() == null) {
+            throw new RepositoryException("Некорректный путь к хранилищу: " + this.filePath);
+        }
 
         initializeStorage();
     }
@@ -55,6 +60,7 @@ public class JsonTaskRepository implements TaskRepository {
         Objects.requireNonNull(task, "Задача не должна быть null");
 
         TaskStorage storage = readStorage();
+
         List<Task> tasks = new ArrayList<>(storage.tasks());
 
         int index = findTaskIndex(tasks, task.getId());
@@ -89,6 +95,7 @@ public class JsonTaskRepository implements TaskRepository {
         TaskValidator.validateId(id);
 
         TaskStorage storage = readStorage();
+
         List<Task> tasks = new ArrayList<>(storage.tasks());
 
         boolean deleted = tasks.removeIf(task -> task.getId() == id);
@@ -138,7 +145,11 @@ public class JsonTaskRepository implements TaskRepository {
         Path tempFile = null;
 
         try {
-            tempFile = Files.createTempFile(filePath.getParent(), "tasktracker-", ".tmp");
+            tempFile = Files.createTempFile(
+                    filePath.getParent(),
+                    "tasktracker-",
+                    ".tmp"
+            );
 
             Files.writeString(tempFile, json, StandardCharsets.UTF_8);
 
@@ -150,7 +161,11 @@ public class JsonTaskRepository implements TaskRepository {
                         StandardCopyOption.REPLACE_EXISTING
                 );
             } catch (AtomicMoveNotSupportedException e) {
-                Files.move(tempFile, filePath, StandardCopyOption.REPLACE_EXISTING);
+                Files.move(
+                        tempFile,
+                        filePath,
+                        StandardCopyOption.REPLACE_EXISTING
+                );
             }
         } catch (IOException e) {
             throw new RepositoryException("Не удалось сохранить хранилище: " + filePath, e);

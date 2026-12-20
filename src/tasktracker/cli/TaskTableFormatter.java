@@ -4,17 +4,26 @@ import tasktracker.model.Task;
 
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
 public final class TaskTableFormatter {
 
-    private static final int MAX_DESCRIPTION_WIDTH = 40;
+    private static final int MAX_DESCRIPTION_LENGTH = 50;
 
-    private static final DateTimeFormatter DATE_FORMATTER =
-            DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss", Locale.ROOT)
-                    .withZone(ZoneId.systemDefault());
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter
+            .ofPattern("dd.MM.yyyy HH:mm:ss", Locale.ROOT)
+            .withZone(ZoneId.systemDefault());
+
+    private static final List<String> HEADERS = List.of(
+            "ID",
+            "Description",
+            "Status",
+            "Created At",
+            "Updated At"
+    );
 
     private TaskTableFormatter() {
     }
@@ -26,34 +35,30 @@ public final class TaskTableFormatter {
             return "Задачи не найдены.";
         }
 
-        List<List<String>> rows = tasks.stream()
-                .map(TaskTableFormatter::toRow)
-                .toList();
+        List<List<String>> rows = new ArrayList<>();
 
-        List<String> headers = List.of(
-                "ID",
-                "Description",
-                "Status",
-                "Created At",
-                "Updated At"
-        );
+        for (Task task : tasks) {
+            rows.add(toRow(task));
+        }
 
-        int[] widths = calculateWidths(headers, rows);
-
-        StringBuilder result = new StringBuilder();
+        int[] widths = calculateWidths(rows);
 
         String separator = createSeparator(widths);
 
-        result.append(separator).append(System.lineSeparator());
-        result.append(formatRow(headers, widths)).append(System.lineSeparator());
-        result.append(separator).append(System.lineSeparator());
+        StringBuilder result = new StringBuilder();
+
+        result.append(separator).append('\n');
+
+        result.append(formatRow(HEADERS, widths)).append('\n');
+
+        result.append(separator).append('\n');
 
         for (List<String> row : rows) {
-            result.append(formatRow(row, widths))
-                    .append(System.lineSeparator());
+            result.append(formatRow(row, widths)).append('\n');
         }
 
-        result.append(separator).append(System.lineSeparator());
+        result.append(separator).append('\n');
+
         result.append("Всего задач: ").append(tasks.size());
 
         return result.toString();
@@ -61,37 +66,38 @@ public final class TaskTableFormatter {
 
     private static List<String> toRow(Task task) {
         return List.of(
-                Long.toString(task.getId()),
-                truncateDescription(sanitizeDescription(task.getDescription())),
+                String.valueOf(task.getId()),
+                formatDescription(task.getDescription()),
                 task.getStatus().getValue(),
                 DATE_FORMATTER.format(task.getCreatedAt()),
                 DATE_FORMATTER.format(task.getUpdatedAt())
         );
     }
 
-    private static String sanitizeDescription(String description) {
-        return description
-                .replace("\\", "\\\\")
-                .replace("\n", "\\n")
-                .replace("\r", "\\r")
-                .replace("\t", "\\t")
-                .replace("\b", "\\b")
-                .replace("\f", "\\f");
+    private static String formatDescription(String description) {
+        String normalized = description.replaceAll("\\p{Cntrl}", " ");
+
+        int length = normalized.codePointCount(0, normalized.length());
+
+        if (length <= MAX_DESCRIPTION_LENGTH) {
+            return normalized;
+        }
+
+        int endIndex = normalized.offsetByCodePoints(0, MAX_DESCRIPTION_LENGTH - 3);
+
+        return normalized.substring(0, endIndex) + "...";
     }
 
-    private static int[] calculateWidths(
-            List<String> headers,
-            List<List<String>> rows
-    ) {
-        int[] widths = new int[headers.size()];
+    private static int[] calculateWidths(List<List<String>> rows) {
+        int[] widths = new int[HEADERS.size()];
 
-        for (int i = 0; i < headers.size(); i++) {
-            widths[i] = textLength(headers.get(i));
+        for (int i = 0; i < HEADERS.size(); i++) {
+            widths[i] = HEADERS.get(i).length();
         }
 
         for (List<String> row : rows) {
             for (int i = 0; i < row.size(); i++) {
-                widths[i] = Math.max(widths[i], textLength(row.get(i)));
+                widths[i] = Math.max(widths[i], row.get(i).length());
             }
         }
 
@@ -99,44 +105,28 @@ public final class TaskTableFormatter {
     }
 
     private static String createSeparator(int[] widths) {
-        StringBuilder separator = new StringBuilder("+");
+        StringBuilder result = new StringBuilder("+");
 
         for (int width : widths) {
-            separator.append("-".repeat(width + 2))
-                    .append("+");
+            result.append("-".repeat(width + 2));
+            result.append('+');
         }
 
-        return separator.toString();
+        return result.toString();
     }
 
-    private static String formatRow(List<String> values, int[] widths) {
-        StringBuilder row = new StringBuilder("|");
+    private static String formatRow(List<String> row, int[] widths) {
+        StringBuilder result = new StringBuilder("|");
 
-        for (int i = 0; i < values.size(); i++) {
-            String value = values.get(i);
+        for (int i = 0; i < row.size(); i++) {
+            String value = row.get(i);
 
-            row.append(" ")
-                    .append(value)
-                    .append(" ".repeat(widths[i] - textLength(value)))
-                    .append(" |");
+            result.append(' ');
+            result.append(value);
+            result.append(" ".repeat(widths[i] - value.length()));
+            result.append(" |");
         }
 
-        return row.toString();
-    }
-
-    private static String truncateDescription(String description) {
-        int length = description.codePointCount(0, description.length());
-
-        if (length <= MAX_DESCRIPTION_WIDTH) {
-            return description;
-        }
-
-        int endIndex = description.offsetByCodePoints(0, MAX_DESCRIPTION_WIDTH - 3);
-
-        return description.substring(0, endIndex) + "...";
-    }
-
-    private static int textLength(String value) {
-        return value.codePointCount(0, value.length());
+        return result.toString();
     }
 }

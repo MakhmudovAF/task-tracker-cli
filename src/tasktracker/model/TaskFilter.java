@@ -15,6 +15,7 @@ public enum TaskFilter {
     NOT_DONE("not-done", task -> task.getStatus() != TaskStatus.DONE);
 
     private final String value;
+
     private final Predicate<Task> predicate;
 
     TaskFilter(String value, Predicate<Task> predicate) {

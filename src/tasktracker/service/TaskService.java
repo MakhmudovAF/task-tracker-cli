@@ -1,5 +1,6 @@
 package tasktracker.service;
 
+import tasktracker.exception.TaskNotFoundException;
 import tasktracker.model.Task;
 import tasktracker.model.TaskFilter;
 import tasktracker.model.TaskStatistics;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 public class TaskService {
@@ -34,6 +36,34 @@ public class TaskService {
         return task;
     }
 
+    public Task getTaskById(long id) {
+        TaskValidator.validateId(id);
+
+        return findTaskOrThrow(id);
+    }
+
+    public Task updateTask(long id, String description) {
+        TaskValidator.validateId(id);
+
+        String validatedDescription = TaskValidator.validateDescription(description);
+
+        Task task = findTaskOrThrow(id);
+
+        if (task.updateDescription(validatedDescription)) {
+            repository.save(task);
+        }
+
+        return task;
+    }
+
+    public void deleteTask(long id) {
+        TaskValidator.validateId(id);
+
+        if (!repository.deleteById(id)) {
+            throw new TaskNotFoundException(id);
+        }
+    }
+
     public List<Task> listTasks() {
         return listTasks(TaskFilter.ALL);
     }
@@ -41,8 +71,14 @@ public class TaskService {
     public List<Task> listTasks(TaskFilter filter) {
         Objects.requireNonNull(filter, "Фильтр не должен быть null");
 
+        return listTasks(filter::matches);
+    }
+
+    public List<Task> listTasks(Predicate<Task> predicate) {
+        Objects.requireNonNull(predicate, "Предикат не должен быть null");
+
         return repository.findAll().stream()
-                .filter(filter::matches)
+                .filter(predicate)
                 .sorted(Comparator.comparingLong(Task::getId))
                 .toList();
     }
@@ -54,12 +90,9 @@ public class TaskService {
 
         String normalizedQuery = query.strip().toLowerCase(Locale.ROOT);
 
-        return repository.findAll().stream()
-                .filter(task -> task.getDescription()
-                        .toLowerCase(Locale.ROOT)
-                        .contains(normalizedQuery))
-                .sorted(Comparator.comparingLong(Task::getId))
-                .toList();
+        return listTasks(task -> task.getDescription()
+                .toLowerCase(Locale.ROOT)
+                .contains(normalizedQuery));
     }
 
     public TaskStatistics getStatistics() {
@@ -77,5 +110,10 @@ public class TaskService {
                 counts.getOrDefault(TaskStatus.IN_PROGRESS, 0L),
                 counts.getOrDefault(TaskStatus.DONE, 0L)
         );
+    }
+
+    private Task findTaskOrThrow(long id) {
+        return repository.findById(id)
+                .orElseThrow(() -> new TaskNotFoundException(id));
     }
 }
