@@ -1,0 +1,183 @@
+package tasktracker.repository;
+
+import tasktracker.exception.RepositoryException;
+import tasktracker.model.Task;
+import tasktracker.model.TaskStorage;
+import tasktracker.util.JsonMapper;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+public class JsonTaskRepository implements TaskRepository {
+
+    private final Path filePath;
+    private final JsonMapper mapper;
+
+    public JsonTaskRepository(Path filePath) {
+        this(filePath, new JsonMapper());
+    }
+
+    public JsonTaskRepository(Path filePath, JsonMapper mapper) {
+        this.filePath = Objects.requireNonNull(filePath, "Путь не должен быть null")
+                .toAbsolutePath().normalize();
+
+        this.mapper = Objects.requireNonNull(mapper, "JsonMapper не должен быть null");
+
+        initializeStorage();
+    }
+
+    private void initializeStorage() {
+        try {
+            Files.createDirectories(filePath.getParent());
+
+            if (Files.notExists(filePath)) {
+                writeStorage(TaskStorage.empty());
+            }
+
+            readStorage();
+        } catch (IOException e) {
+            throw new RepositoryException("Не удалось инициализировать хранилище: " + filePath, e);
+        }
+    }
+
+    @Override
+    public void save(Task task) {
+        Objects.requireNonNull(task, "Задача не должна быть null");
+
+        TaskStorage storage = readStorage();
+        List<Task> tasks = new ArrayList<>(storage.tasks());
+
+        int index = findTaskIndex(tasks, task.getId());
+
+        if (index >= 0) {
+            tasks.set(index, task);
+        } else {
+            tasks.add(task);
+        }
+
+        long nextId = calculateNextId(storage.nextId(), task.getId());
+
+        writeStorage(new TaskStorage(nextId, tasks));
+    }
+
+    @Override
+    public Optional<Task> findById(long id) {
+        validateId(id);
+
+        return readStorage().tasks().stream()
+                .filter(task -> task.getId() == id)
+                .findFirst();
+    }
+
+    @Override
+    public List<Task> findAll() {
+        return readStorage().tasks();
+    }
+
+    @Override
+    public boolean deleteById(long id) {
+        validateId(id);
+
+        TaskStorage storage = readStorage();
+        List<Task> tasks = new ArrayList<>(storage.tasks());
+
+        boolean deleted = tasks.removeIf(task -> task.getId() == id);
+
+        if (deleted) {
+            writeStorage(new TaskStorage(storage.nextId(), tasks));
+        }
+
+        return deleted;
+    }
+
+    @Override
+    public boolean existsById(long id) {
+        return findById(id).isPresent();
+    }
+
+    @Override
+    public long nextId() {
+        TaskStorage storage = readStorage();
+        long nextId = storage.nextId();
+
+        if (nextId == Long.MAX_VALUE) {
+            throw new IllegalStateException("Достигнут предел идентификаторов задач");
+        }
+
+        writeStorage(new TaskStorage(nextId + 1, storage.tasks()));
+
+        return nextId;
+    }
+
+    private TaskStorage readStorage() {
+        try {
+            String json = Files.readString(filePath, StandardCharsets.UTF_8);
+
+            return mapper.fromJson(json);
+        } catch (IOException e) {
+            throw new RepositoryException("Не удалось прочитать хранилище: " + filePath, e);
+        } catch (IllegalArgumentException e) {
+            throw new RepositoryException("Хранилище содержит некорректные данные: " + filePath, e);
+        }
+    }
+
+    private void writeStorage(TaskStorage storage) {
+        String json = mapper.toJson(storage);
+        Path tempFile = null;
+
+        try {
+            tempFile = Files.createTempFile(filePath.getParent(), "tasktracker-", ".tmp");
+
+            Files.writeString(tempFile, json, StandardCharsets.UTF_8);
+
+            try {
+                Files.move(tempFile, filePath, StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(tempFile, filePath, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            throw new RepositoryException("Не удалось сохранить хранилище: " + filePath, e);
+        } finally {
+            if (tempFile != null) {
+                try {
+                    Files.deleteIfExists(tempFile);
+                } catch (IOException e) {
+                    System.err.println("Не удалось удалить временный файл: " + tempFile);
+                }
+            }
+        }
+    }
+
+    private static int findTaskIndex(List<Task> tasks, long id) {
+        for (int i = 0; i < tasks.size(); i++) {
+            if (tasks.get(i).getId() == id) {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static long calculateNextId(long currentNextId, long taskId) {
+        if (taskId == Long.MAX_VALUE) {
+            return Long.MAX_VALUE;
+        }
+
+        return Math.max(currentNextId, taskId + 1);
+    }
+
+    private static void validateId(long id) {
+        if (id <= 0) {
+            throw new IllegalArgumentException("Идентификатор должен быть строго больше нуля");
+        }
+    }
+}
