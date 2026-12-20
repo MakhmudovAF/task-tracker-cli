@@ -1,7 +1,6 @@
 package tasktracker.cli;
 
-import tasktracker.exception.RepositoryException;
-import tasktracker.exception.TaskNotFoundException;
+import tasktracker.exception.ValidationException;
 import tasktracker.model.Task;
 import tasktracker.model.TaskChangeResult;
 import tasktracker.model.TaskFilter;
@@ -10,50 +9,68 @@ import tasktracker.util.TaskValidator;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 public class TaskCli {
 
-    private final TaskService service;
+    private final Supplier<TaskService> serviceSupplier;
 
-    public TaskCli(TaskService service) {
-        this.service = Objects.requireNonNull(service, "Сервис не должен быть null");
+    private TaskService service;
+
+    public TaskCli(Supplier<TaskService> serviceSupplier) {
+        this.serviceSupplier = Objects.requireNonNull(
+                serviceSupplier,
+                "Поставщик сервиса не должен быть null"
+        );
     }
 
-    public int run(String[] args) {
+    public TaskCli(TaskService service) {
+        Objects.requireNonNull(service, "Сервис не должен быть null");
+
+        this.serviceSupplier = () -> service;
+        this.service = service;
+    }
+
+    public ExitCode run(String[] args) {
         if (args.length == 0) {
             printHelp();
 
-            return 0;
+            return ExitCode.SUCCESS;
         }
 
-        try {
-            Command command = Command.fromValue(args[0]);
+        Command command = Command.fromValue(args[0]);
 
-            switch (command) {
-                case ADD -> handleAdd(args);
-                case UPDATE -> handleUpdate(args);
-                case DELETE -> handleDelete(args);
-                case MARK_TODO -> handleMarkTodo(args);
-                case MARK_IN_PROGRESS -> handleMarkInProgress(args);
-                case MARK_DONE -> handleMarkDone(args);
-                case LIST -> handleList(args);
-                case HELP -> handleHelp(args);
-            }
-
-            return 0;
-        } catch (IllegalArgumentException | IllegalStateException |
-                 RepositoryException | TaskNotFoundException e) {
-
-            System.err.println("Ошибка: " + e.getMessage());
-
-            return 1;
+        switch (command) {
+            case ADD -> handleAdd(args);
+            case UPDATE -> handleUpdate(args);
+            case DELETE -> handleDelete(args);
+            case MARK_TODO -> handleMarkTodo(args);
+            case MARK_IN_PROGRESS -> handleMarkInProgress(args);
+            case MARK_DONE -> handleMarkDone(args);
+            case LIST -> handleList(args);
+            case HELP -> handleHelp(args);
         }
+
+        return ExitCode.SUCCESS;
+    }
+
+    private TaskService getService() {
+        if (service == null) {
+            service = Objects.requireNonNull(
+                    serviceSupplier.get(),
+                    "Поставщик вернул null вместо сервиса"
+            );
+        }
+
+        return service;
     }
 
     private void handleAdd(String[] args) {
         validateArgs(args, 2, "add \"description\"");
 
-        Task task = service.addTask(args[1]);
+        String description = TaskValidator.validateDescription(args[1]);
+
+        Task task = getService().addTask(description);
 
         System.out.println("Задача успешно добавлена (ID: " + task.getId() + ")");
     }
@@ -63,7 +80,9 @@ public class TaskCli {
 
         long id = parseId(args[1]);
 
-        TaskChangeResult result = service.updateTask(id, args[2]);
+        String description = TaskValidator.validateDescription(args[2]);
+
+        TaskChangeResult result = getService().updateTask(id, description);
 
         if (result.changed()) {
             System.out.println("Задача успешно обновлена (ID: " + id + ")");
@@ -77,7 +96,7 @@ public class TaskCli {
 
         long id = parseId(args[1]);
 
-        service.deleteTask(id);
+        getService().deleteTask(id);
 
         System.out.println("Задача успешно удалена (ID: " + id + ")");
     }
@@ -87,7 +106,7 @@ public class TaskCli {
 
         long id = parseId(args[1]);
 
-        printStatusChangeResult(service.markTodo(id));
+        printStatusChangeResult(getService().markTodo(id));
     }
 
     private void handleMarkInProgress(String[] args) {
@@ -95,7 +114,7 @@ public class TaskCli {
 
         long id = parseId(args[1]);
 
-        printStatusChangeResult(service.markInProgress(id));
+        printStatusChangeResult(getService().markInProgress(id));
     }
 
     private void handleMarkDone(String[] args) {
@@ -103,7 +122,7 @@ public class TaskCli {
 
         long id = parseId(args[1]);
 
-        printStatusChangeResult(service.markDone(id));
+        printStatusChangeResult(getService().markDone(id));
     }
 
     private void handleList(String[] args) {
@@ -115,7 +134,7 @@ public class TaskCli {
             filter = TaskFilter.fromValue(args[1]);
         }
 
-        List<Task> tasks = service.listTasks(filter);
+        List<Task> tasks = getService().listTasks(filter);
 
         System.out.println(TaskTableFormatter.format(tasks));
     }
@@ -138,7 +157,7 @@ public class TaskCli {
 
     private static void validateArgs(String[] args, int expectedCount, String usage) {
         if (args.length != expectedCount) {
-            throw new IllegalArgumentException("Использование: " + usage);
+            throw new ValidationException("Использование: " + usage);
         }
     }
 
@@ -148,7 +167,10 @@ public class TaskCli {
         try {
             id = Long.parseLong(value);
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Некорректный идентификатор: " + value, e);
+            throw new ValidationException(
+                    "Некорректный идентификатор: " + value,
+                    e
+            );
         }
 
         return TaskValidator.validateId(id);
@@ -157,6 +179,12 @@ public class TaskCli {
     private void printHelp() {
         System.out.println("""
                 Task Tracker CLI
+
+                Использование:
+                  task-cli [--debug] <command> [arguments]
+
+                Глобальные параметры:
+                  --debug                  Вывод подробной информации об ошибках
 
                 Доступные команды:
                   add "description"

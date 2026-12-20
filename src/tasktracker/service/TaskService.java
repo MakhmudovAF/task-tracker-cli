@@ -1,6 +1,7 @@
 package tasktracker.service;
 
 import tasktracker.exception.TaskNotFoundException;
+import tasktracker.exception.ValidationException;
 import tasktracker.model.Task;
 import tasktracker.model.TaskChangeResult;
 import tasktracker.model.TaskFilter;
@@ -22,7 +23,10 @@ public class TaskService {
     private final TaskRepository repository;
 
     public TaskService(TaskRepository repository) {
-        this.repository = Objects.requireNonNull(repository, "Репозиторий не должен быть null");
+        this.repository = Objects.requireNonNull(
+                repository,
+                "Репозиторий не должен быть null"
+        );
     }
 
     public Task addTask(String description) {
@@ -92,7 +96,9 @@ public class TaskService {
 
     public List<Task> searchTasks(String query) {
         if (query == null || query.isBlank()) {
-            throw new IllegalArgumentException("Поисковый запрос не должен быть пустым");
+            throw new ValidationException(
+                    "Поисковый запрос не должен быть пустым"
+            );
         }
 
         String normalizedQuery = query.strip().toLowerCase(Locale.ROOT);

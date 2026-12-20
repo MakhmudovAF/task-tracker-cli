@@ -1,5 +1,6 @@
 package tasktracker.repository;
 
+import tasktracker.exception.IdExhaustedException;
 import tasktracker.model.Task;
 import tasktracker.util.TaskValidator;
 
@@ -59,7 +60,7 @@ public class InMemoryTaskRepository implements TaskRepository {
     @Override
     public long nextId() {
         if (nextId == Long.MAX_VALUE) {
-            throw new IllegalStateException("Достигнут предел идентификаторов задач");
+            throw new IdExhaustedException();
         }
 
         return nextId++;

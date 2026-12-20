@@ -1,5 +1,7 @@
 package tasktracker.model;
 
+import tasktracker.exception.ValidationException;
+
 import java.util.function.Predicate;
 
 public enum TaskFilter {
@@ -33,7 +35,7 @@ public enum TaskFilter {
 
     public static TaskFilter fromValue(String value) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("Фильтр не должен быть пустым");
+            throw new ValidationException("Фильтр не должен быть пустым");
         }
 
         String normalizedValue = value.strip();
@@ -44,6 +46,6 @@ public enum TaskFilter {
             }
         }
 
-        throw new IllegalArgumentException("Неизвестный фильтр: " + value);
+        throw new ValidationException("Неизвестный фильтр: " + value);
     }
 }

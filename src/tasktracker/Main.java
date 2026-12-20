@@ -1,9 +1,10 @@
 package tasktracker;
 
+import tasktracker.cli.CommandLineArguments;
+import tasktracker.cli.ExceptionHandler;
+import tasktracker.cli.ExitCode;
 import tasktracker.cli.TaskCli;
-import tasktracker.exception.RepositoryException;
 import tasktracker.repository.JsonTaskRepository;
-import tasktracker.repository.TaskRepository;
 import tasktracker.service.TaskService;
 
 import java.nio.file.Path;
@@ -11,22 +12,26 @@ import java.nio.file.Path;
 public class Main {
 
     public static void main(String[] args) {
-        int exitCode;
+        boolean debug = false;
+
+        ExitCode exitCode;
 
         try {
-            TaskRepository repository = new JsonTaskRepository(Path.of("tasks.json"));
+            CommandLineArguments arguments = CommandLineArguments.parse(args);
 
-            TaskService service = new TaskService(repository);
+            debug = arguments.debug();
 
-            TaskCli cli = new TaskCli(service);
+            TaskCli cli = new TaskCli(() ->
+                    new TaskService(
+                            new JsonTaskRepository(Path.of("tasks.json"))
+                    )
+            );
 
-            exitCode = cli.run(args);
-        } catch (RepositoryException e) {
-            System.err.println("Ошибка: " + e.getMessage());
-
-            exitCode = 1;
+            exitCode = cli.run(arguments.commandArgs());
+        } catch (RuntimeException e) {
+            exitCode = ExceptionHandler.handle(e, System.err, debug);
         }
 
-        System.exit(exitCode);
+        System.exit(exitCode.getValue());
     }
 }

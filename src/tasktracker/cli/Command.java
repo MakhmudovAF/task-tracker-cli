@@ -1,5 +1,7 @@
 package tasktracker.cli;
 
+import tasktracker.exception.ValidationException;
+
 public enum Command {
 
     ADD("add"),
@@ -23,7 +25,7 @@ public enum Command {
 
     public static Command fromValue(String value) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("Команда не должна быть пустой");
+            throw new ValidationException("Команда не должна быть пустой");
         }
 
         String normalizedValue = value.strip();
@@ -34,6 +36,6 @@ public enum Command {
             }
         }
 
-        throw new IllegalArgumentException("Неизвестная команда: " + value);
+        throw new ValidationException("Неизвестная команда: " + value);
     }
 }
