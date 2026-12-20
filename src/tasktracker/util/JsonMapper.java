@@ -45,6 +45,7 @@ public class JsonMapper {
         Map<?, ?> root = requireObject(parsed);
 
         long nextId = requireLong(root, "nextId");
+
         List<?> taskValues = requireArray(root.get("tasks"));
 
         List<Task> tasks = new ArrayList<>();
@@ -58,13 +59,14 @@ public class JsonMapper {
 
     private static String taskToJson(Task task) {
         return String.format(Locale.ROOT, """
-                {
-                    "id": %d,
-                    "description": "%s",
-                    "status": "%s",
-                    "createdAt": "%s",
-                    "updatedAt": "%s"
-                }""",
+                        {
+                            "id": %d,
+                            "description": "%s",
+                            "status": "%s",
+                            "createdAt": "%s",
+                            "updatedAt": "%s"
+                        }
+                        """,
                 task.getId(),
                 escape(task.getDescription()),
                 task.getStatus().getValue(),
@@ -75,39 +77,16 @@ public class JsonMapper {
 
     private static Task parseTask(Map<?, ?> data) {
         long id = requireLong(data, "id");
+
         String description = requireString(data, "description");
+
         TaskStatus status = TaskStatus.fromValue(requireString(data, "status"));
+
         Instant createdAt = requireInstant(data, "createdAt");
+
         Instant updatedAt = requireInstant(data, "updatedAt");
 
         return Task.restore(id, description, status, createdAt, updatedAt);
-    }
-
-    private static String escape(String value) {
-        StringBuilder result = new StringBuilder();
-
-        for (int i = 0; i < value.length(); i++) {
-            char ch = value.charAt(i);
-
-            switch (ch) {
-                case '"' -> result.append("\\\"");
-                case '\\' -> result.append("\\\\");
-                case '\n' -> result.append("\\n");
-                case '\r' -> result.append("\\r");
-                case '\t' -> result.append("\\t");
-                case '\b' -> result.append("\\b");
-                case '\f' -> result.append("\\f");
-                default -> {
-                    if (ch < 0x20 || Character.isSurrogate(ch)) {
-                        result.append(String.format(Locale.ROOT, "\\u%04x", (int) ch));
-                    } else {
-                        result.append(ch);
-                    }
-                }
-            }
-        }
-
-        return result.toString();
     }
 
     private static Map<?, ?> requireObject(Object value) {
@@ -150,5 +129,33 @@ public class JsonMapper {
         } catch (DateTimeParseException e) {
             throw new IllegalArgumentException("Некорректная дата в поле " + key, e);
         }
+    }
+
+    private static String escape(String value) {
+        StringBuilder result = new StringBuilder();
+
+        for (int i = 0; i < value.length(); i++) {
+            char ch = value.charAt(i);
+
+            switch (ch) {
+                case '"' -> result.append("\\\"");
+                case '\\' -> result.append("\\\\");
+                case '\n' -> result.append("\\n");
+                case '\r' -> result.append("\\r");
+                case '\t' -> result.append("\\t");
+                case '\b' -> result.append("\\b");
+                case '\f' -> result.append("\\f");
+
+                default -> {
+                    if (ch < 0x20 || Character.isSurrogate(ch)) {
+                        result.append(String.format(Locale.ROOT, "\\u%04x", (int) ch));
+                    } else {
+                        result.append(ch);
+                    }
+                }
+            }
+        }
+
+        return result.toString();
     }
 }

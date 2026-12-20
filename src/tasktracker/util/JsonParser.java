@@ -14,7 +14,9 @@ public class JsonParser {
     private static final int MAX_DEPTH = 128;
 
     private final String json;
+
     private int position;
+
     private int depth;
 
     public JsonParser(String json) {
@@ -55,6 +57,7 @@ public class JsonParser {
                 case 't' -> parseLiteral("true", true);
                 case 'f' -> parseLiteral("false", false);
                 case 'n' -> parseLiteral("null", null);
+
                 default -> {
                     if (ch == '-' || isDigit(ch)) {
                         yield parseNumber();
@@ -72,6 +75,7 @@ public class JsonParser {
         Map<String, Object> result = new LinkedHashMap<>();
 
         expect('{');
+
         skipWhitespace();
 
         if (match('}')) {
@@ -84,6 +88,7 @@ public class JsonParser {
             String key = parseString();
 
             skipWhitespace();
+
             expect(':');
 
             Object value = parseValue();
@@ -108,6 +113,7 @@ public class JsonParser {
         List<Object> result = new ArrayList<>();
 
         expect('[');
+
         skipWhitespace();
 
         if (match(']')) {
@@ -166,6 +172,7 @@ public class JsonParser {
             case 'b' -> '\b';
             case 'f' -> '\f';
             case 'u' -> parseUnicode();
+
             default -> throw error("Некорректная escape-последовательность: " + ch);
         };
     }
@@ -176,12 +183,17 @@ public class JsonParser {
         for (int i = 0; i < 4; i++) {
             char ch = next();
 
-            int digit = switch (ch) {
-                case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' -> ch - '0';
-                case 'a', 'b', 'c', 'd', 'e', 'f' -> ch - 'a' + 10;
-                case 'A', 'B', 'C', 'D', 'E', 'F' -> ch - 'A' + 10;
-                default -> throw error("Некорректная Unicode-последовательность");
-            };
+            int digit;
+
+            if (ch >= '0' && ch <= '9') {
+                digit = ch - '0';
+            } else if (ch >= 'a' && ch <= 'f') {
+                digit = ch - 'a' + 10;
+            } else if (ch >= 'A' && ch <= 'F') {
+                digit = ch - 'A' + 10;
+            } else {
+                throw error("Некорректная Unicode-последовательность");
+            }
 
             value = value * 16 + digit;
         }
@@ -206,6 +218,7 @@ public class JsonParser {
 
         if (match('.')) {
             decimal = true;
+
             readDigits();
         }
 
@@ -229,19 +242,10 @@ public class JsonParser {
             return Long.parseLong(number);
         } catch (NumberFormatException e) {
             throw new JsonParseException(
-                    "Некорректное число или число вне поддерживаемого диапазона: " + number, e
+                    "Некорректное число или число вне поддерживаемого диапазона: " + number,
+                    e
             );
         }
-    }
-
-    private Object parseLiteral(String literal, Object value) {
-        if (!json.startsWith(literal, position)) {
-            throw error("Ожидалось значение: " + literal);
-        }
-
-        position += literal.length();
-
-        return value;
     }
 
     private void readDigits() {
@@ -256,8 +260,26 @@ public class JsonParser {
         }
     }
 
-    private static boolean isDigit(char ch) {
-        return ch >= '0' && ch <= '9';
+    private Object parseLiteral(String literal, Object value) {
+        if (!json.startsWith(literal, position)) {
+            throw error("Ожидалось значение: " + literal);
+        }
+
+        position += literal.length();
+
+        return value;
+    }
+
+    private void skipWhitespace() {
+        while (hasNext()) {
+            char ch = json.charAt(position);
+
+            if (ch == ' ' || ch == '\n' || ch == '\r' || ch == '\t') {
+                position++;
+            } else {
+                break;
+            }
+        }
     }
 
     private boolean hasNext() {
@@ -274,26 +296,16 @@ public class JsonParser {
 
     private char next() {
         char ch = peek();
+
         position++;
 
         return ch;
     }
 
-    private void skipWhitespace() {
-        while (hasNext()) {
-            char ch = json.charAt(position);
-
-            if (ch != ' ' && ch != '\n' && ch != '\r' && ch != '\t') {
-                break;
-            }
-
-            position++;
-        }
-    }
-
     private boolean match(char expected) {
         if (hasNext() && json.charAt(position) == expected) {
             position++;
+
             return true;
         }
 
@@ -304,6 +316,10 @@ public class JsonParser {
         if (!match(expected)) {
             throw error("Ожидался символ: " + expected);
         }
+    }
+
+    private static boolean isDigit(char ch) {
+        return ch >= '0' && ch <= '9';
     }
 
     private JsonParseException error(String message) {

@@ -22,7 +22,7 @@ public enum Command {
 
     public static Command fromValue(String value) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("Команда не может быть пустой");
+            throw new IllegalArgumentException("Команда не должна быть пустой");
         }
 
         String normalizedValue = value.strip();

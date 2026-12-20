@@ -1,6 +1,7 @@
 package tasktracker.cli;
 
 import tasktracker.exception.RepositoryException;
+import tasktracker.exception.TaskNotFoundException;
 import tasktracker.model.Task;
 import tasktracker.model.TaskFilter;
 import tasktracker.service.TaskService;
@@ -20,6 +21,7 @@ public class TaskCli {
     public int run(String[] args) {
         if (args.length == 0) {
             printHelp();
+
             return 0;
         }
 
@@ -37,7 +39,9 @@ public class TaskCli {
             }
 
             return 0;
-        } catch (IllegalArgumentException | IllegalStateException | RepositoryException e) {
+        } catch (IllegalArgumentException | IllegalStateException |
+                 RepositoryException | TaskNotFoundException e) {
+
             System.err.println("Ошибка: " + e.getMessage());
 
             return 1;
@@ -56,9 +60,10 @@ public class TaskCli {
         validateArgs(args, 3, "update <id> \"description\"");
 
         long id = parseId(args[1]);
-        String description = TaskValidator.validateDescription(args[2]);
 
-        System.out.println("Обновление задачи " + id + ": " + description);
+        Task task = service.updateTask(id, args[2]);
+
+        System.out.println("Задача успешно обновлена (ID: " + task.getId() + ")");
     }
 
     private void handleDelete(String[] args) {
@@ -66,7 +71,9 @@ public class TaskCli {
 
         long id = parseId(args[1]);
 
-        System.out.println("Удаление задачи: " + id);
+        service.deleteTask(id);
+
+        System.out.println("Задача успешно удалена (ID: " + id + ")");
     }
 
     private void handleMarkInProgress(String[] args) {
@@ -126,7 +133,7 @@ public class TaskCli {
     private void printHelp() {
         System.out.println("""
                 Task Tracker CLI
-                
+
                 Доступные команды:
                   add "description"
                   update <id> "description"
