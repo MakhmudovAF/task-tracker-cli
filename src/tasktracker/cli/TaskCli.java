@@ -2,10 +2,11 @@ package tasktracker.cli;
 
 import tasktracker.exception.RepositoryException;
 import tasktracker.model.Task;
-import tasktracker.model.TaskStatus;
+import tasktracker.model.TaskFilter;
 import tasktracker.service.TaskService;
 import tasktracker.util.TaskValidator;
 
+import java.util.List;
 import java.util.Objects;
 
 public class TaskCli {
@@ -85,23 +86,17 @@ public class TaskCli {
     }
 
     private void handleList(String[] args) {
-        if (args.length == 1) {
-            System.out.println("Вывод всех задач");
-            return;
+        TaskFilter filter = TaskFilter.ALL;
+
+        if (args.length != 1) {
+            validateArgs(args, 2, "list [all|todo|in-progress|done|not-done]");
+
+            filter = TaskFilter.fromValue(args[1]);
         }
 
-        validateArgs(args, 2, "list [todo|in-progress|done|not-done]");
+        List<Task> tasks = service.listTasks(filter);
 
-        String filter = args[1].strip();
-
-        if ("not-done".equalsIgnoreCase(filter)) {
-            System.out.println("Вывод незавершённых задач");
-            return;
-        }
-
-        TaskStatus status = TaskStatus.fromValue(filter);
-
-        System.out.println("Вывод задач со статусом: " + status.getValue());
+        System.out.println(TaskTableFormatter.format(tasks));
     }
 
     private void handleHelp(String[] args) {
@@ -131,7 +126,7 @@ public class TaskCli {
     private void printHelp() {
         System.out.println("""
                 Task Tracker CLI
-
+                
                 Доступные команды:
                   add "description"
                   update <id> "description"
@@ -139,6 +134,7 @@ public class TaskCli {
                   mark-in-progress <id>
                   mark-done <id>
                   list
+                  list all
                   list todo
                   list in-progress
                   list done
