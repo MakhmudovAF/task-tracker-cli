@@ -1,6 +1,7 @@
 package tasktracker.repository;
 
 import tasktracker.model.Task;
+import tasktracker.util.TaskValidator;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,6 +12,7 @@ import java.util.Optional;
 public class InMemoryTaskRepository implements TaskRepository {
 
     private final Map<Long, Task> tasks = new LinkedHashMap<>();
+
     private long nextId = 1;
 
     @Override
@@ -30,7 +32,7 @@ public class InMemoryTaskRepository implements TaskRepository {
 
     @Override
     public Optional<Task> findById(long id) {
-        validateId(id);
+        TaskValidator.validateId(id);
 
         return Optional.ofNullable(tasks.get(id));
     }
@@ -42,14 +44,14 @@ public class InMemoryTaskRepository implements TaskRepository {
 
     @Override
     public boolean deleteById(long id) {
-        validateId(id);
+        TaskValidator.validateId(id);
 
         return tasks.remove(id) != null;
     }
 
     @Override
     public boolean existsById(long id) {
-        validateId(id);
+        TaskValidator.validateId(id);
 
         return tasks.containsKey(id);
     }
@@ -61,11 +63,5 @@ public class InMemoryTaskRepository implements TaskRepository {
         }
 
         return nextId++;
-    }
-
-    private static void validateId(long id) {
-        if (id <= 0) {
-            throw new IllegalArgumentException("Идентификатор должен быть строго больше нуля");
-        }
     }
 }

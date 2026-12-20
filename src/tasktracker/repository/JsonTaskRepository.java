@@ -4,6 +4,7 @@ import tasktracker.exception.RepositoryException;
 import tasktracker.model.Task;
 import tasktracker.model.TaskStorage;
 import tasktracker.util.JsonMapper;
+import tasktracker.util.TaskValidator;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -27,7 +28,8 @@ public class JsonTaskRepository implements TaskRepository {
 
     public JsonTaskRepository(Path filePath, JsonMapper mapper) {
         this.filePath = Objects.requireNonNull(filePath, "Путь не должен быть null")
-                .toAbsolutePath().normalize();
+                .toAbsolutePath()
+                .normalize();
 
         this.mapper = Objects.requireNonNull(mapper, "JsonMapper не должен быть null");
 
@@ -70,7 +72,7 @@ public class JsonTaskRepository implements TaskRepository {
 
     @Override
     public Optional<Task> findById(long id) {
-        validateId(id);
+        TaskValidator.validateId(id);
 
         return readStorage().tasks().stream()
                 .filter(task -> task.getId() == id)
@@ -84,7 +86,7 @@ public class JsonTaskRepository implements TaskRepository {
 
     @Override
     public boolean deleteById(long id) {
-        validateId(id);
+        TaskValidator.validateId(id);
 
         TaskStorage storage = readStorage();
         List<Task> tasks = new ArrayList<>(storage.tasks());
@@ -106,6 +108,7 @@ public class JsonTaskRepository implements TaskRepository {
     @Override
     public long nextId() {
         TaskStorage storage = readStorage();
+
         long nextId = storage.nextId();
 
         if (nextId == Long.MAX_VALUE) {
@@ -131,6 +134,7 @@ public class JsonTaskRepository implements TaskRepository {
 
     private void writeStorage(TaskStorage storage) {
         String json = mapper.toJson(storage);
+
         Path tempFile = null;
 
         try {
@@ -139,8 +143,12 @@ public class JsonTaskRepository implements TaskRepository {
             Files.writeString(tempFile, json, StandardCharsets.UTF_8);
 
             try {
-                Files.move(tempFile, filePath, StandardCopyOption.ATOMIC_MOVE,
-                        StandardCopyOption.REPLACE_EXISTING);
+                Files.move(
+                        tempFile,
+                        filePath,
+                        StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING
+                );
             } catch (AtomicMoveNotSupportedException e) {
                 Files.move(tempFile, filePath, StandardCopyOption.REPLACE_EXISTING);
             }
@@ -173,11 +181,5 @@ public class JsonTaskRepository implements TaskRepository {
         }
 
         return Math.max(currentNextId, taskId + 1);
-    }
-
-    private static void validateId(long id) {
-        if (id <= 0) {
-            throw new IllegalArgumentException("Идентификатор должен быть строго больше нуля");
-        }
     }
 }

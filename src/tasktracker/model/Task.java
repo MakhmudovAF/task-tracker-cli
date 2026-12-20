@@ -1,5 +1,7 @@
 package tasktracker.model;
 
+import tasktracker.util.TaskValidator;
+
 import java.time.Instant;
 import java.util.Objects;
 
@@ -12,16 +14,22 @@ public class Task {
     private Instant updatedAt;
 
     public Task(long id, String description) {
-        this.id = validateId(id);
-        this.description = validateDescription(description);
+        this.id = TaskValidator.validateId(id);
+        this.description = TaskValidator.validateDescription(description);
         this.status = TaskStatus.TODO;
         this.createdAt = Instant.now();
         this.updatedAt = createdAt;
     }
 
-    private Task(long id, String description, TaskStatus status, Instant createdAt, Instant updatedAt) {
-        this.id = validateId(id);
-        this.description = validateDescription(description);
+    private Task(
+            long id,
+            String description,
+            TaskStatus status,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+        this.id = TaskValidator.validateId(id);
+        this.description = TaskValidator.validateDescription(description);
         this.status = Objects.requireNonNull(status, "Статус не должен быть null");
         this.createdAt = Objects.requireNonNull(createdAt, "Дата создания не должна быть null");
         this.updatedAt = Objects.requireNonNull(updatedAt, "Дата изменения не должна быть null");
@@ -31,8 +39,13 @@ public class Task {
         }
     }
 
-    public static Task restore(long id, String description, TaskStatus status,
-                               Instant createdAt, Instant updatedAt) {
+    public static Task restore(
+            long id,
+            String description,
+            TaskStatus status,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
         return new Task(id, description, status, createdAt, updatedAt);
     }
 
@@ -57,7 +70,7 @@ public class Task {
     }
 
     public void updateDescription(String description) {
-        this.description = validateDescription(description);
+        this.description = TaskValidator.validateDescription(description);
         this.updatedAt = Instant.now();
     }
 
@@ -74,28 +87,12 @@ public class Task {
         this.updatedAt = Instant.now();
     }
 
-    private static long validateId(long id) {
-        if (id <= 0) {
-            throw new IllegalArgumentException("Идентификатор должен быть строго больше нуля");
-        }
-
-        return id;
-    }
-
-    private static String validateDescription(String description) {
-        if (description == null || description.isBlank()) {
-            throw new IllegalArgumentException("Описание задачи не должно быть пустым");
-        }
-
-        return description.strip();
-    }
-
     @Override
     public String toString() {
         return "Task{" +
                 "id=" + id +
                 ", description='" + description + '\'' +
-                ", status=" + status +
+                ", status=" + status.getValue() +
                 ", createdAt=" + createdAt +
                 ", updatedAt=" + updatedAt +
                 '}';

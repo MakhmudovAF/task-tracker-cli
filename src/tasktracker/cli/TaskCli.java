@@ -1,8 +1,20 @@
 package tasktracker.cli;
 
+import tasktracker.exception.RepositoryException;
+import tasktracker.model.Task;
 import tasktracker.model.TaskStatus;
+import tasktracker.service.TaskService;
+import tasktracker.util.TaskValidator;
+
+import java.util.Objects;
 
 public class TaskCli {
+
+    private final TaskService service;
+
+    public TaskCli(TaskService service) {
+        this.service = Objects.requireNonNull(service, "Сервис не должен быть null");
+    }
 
     public int run(String[] args) {
         if (args.length == 0) {
@@ -22,57 +34,28 @@ public class TaskCli {
                 case LIST -> handleList(args);
                 case HELP -> handleHelp(args);
             }
-        } catch (IllegalArgumentException e) {
+
+            return 0;
+        } catch (IllegalArgumentException | IllegalStateException | RepositoryException e) {
             System.err.println("Ошибка: " + e.getMessage());
+
             return 1;
         }
-
-        return 0;
-    }
-
-    private static void validateArgs(String[] args, int expectedCount, String usage) {
-        if (args.length != expectedCount) {
-            throw new IllegalArgumentException("Использование: " + usage);
-        }
-    }
-
-    private static long parseId(String value) {
-        long id;
-
-        try {
-            id = Long.parseLong(value);
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Некорректный идентификатор: " + value, e);
-        }
-
-        if (id <= 0) {
-            throw new IllegalArgumentException("Идентификатор должен быть строго больше нуля");
-        }
-
-        return id;
-    }
-
-    private static String parseDescription(String value) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("Описание задачи не должно быть пустым");
-        }
-
-        return value.strip();
     }
 
     private void handleAdd(String[] args) {
         validateArgs(args, 2, "add \"description\"");
 
-        String description = parseDescription(args[1]);
+        Task task = service.addTask(args[1]);
 
-        System.out.println("Добавление задачи: " + description);
+        System.out.println("Задача успешно добавлена (ID: " + task.getId() + ")");
     }
 
     private void handleUpdate(String[] args) {
         validateArgs(args, 3, "update <id> \"description\"");
 
         long id = parseId(args[1]);
-        String description = parseDescription(args[2]);
+        String description = TaskValidator.validateDescription(args[2]);
 
         System.out.println("Обновление задачи " + id + ": " + description);
     }
@@ -109,12 +92,14 @@ public class TaskCli {
 
         validateArgs(args, 2, "list [todo|in-progress|done|not-done]");
 
-        if ("not-done".equalsIgnoreCase(args[1].strip())) {
+        String filter = args[1].strip();
+
+        if ("not-done".equalsIgnoreCase(filter)) {
             System.out.println("Вывод незавершённых задач");
             return;
         }
 
-        TaskStatus status = TaskStatus.fromValue(args[1]);
+        TaskStatus status = TaskStatus.fromValue(filter);
 
         System.out.println("Вывод задач со статусом: " + status.getValue());
     }
@@ -125,23 +110,40 @@ public class TaskCli {
         printHelp();
     }
 
+    private static void validateArgs(String[] args, int expectedCount, String usage) {
+        if (args.length != expectedCount) {
+            throw new IllegalArgumentException("Использование: " + usage);
+        }
+    }
+
+    private static long parseId(String value) {
+        long id;
+
+        try {
+            id = Long.parseLong(value);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Некорректный идентификатор: " + value, e);
+        }
+
+        return TaskValidator.validateId(id);
+    }
+
     private void printHelp() {
         System.out.println("""
                 Task Tracker CLI
-                
+
                 Доступные команды:
-                
-                  add "description"          Добавить задачу
-                  update <id> "description"  Обновить задачу
-                  delete <id>                Удалить задачу
-                  mark-in-progress <id>      Перевести задачу в работу
-                  mark-done <id>             Завершить задачу
-                  list                       Вывести все задачи
-                  list todo                  Вывести новые задачи
-                  list in-progress           Вывести задачи в работе
-                  list done                  Вывести завершённые задачи
-                  list not-done              Вывести незавершённые задачи
-                  help                       Показать справку
+                  add "description"
+                  update <id> "description"
+                  delete <id>
+                  mark-in-progress <id>
+                  mark-done <id>
+                  list
+                  list todo
+                  list in-progress
+                  list done
+                  list not-done
+                  help
                 """);
     }
 }
