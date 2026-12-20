@@ -86,17 +86,29 @@ public class Task {
         return true;
     }
 
-    public void markInProgress() {
-        updateStatus(TaskStatus.IN_PROGRESS);
+    public boolean markTodo() {
+        return updateStatus(TaskStatus.TODO);
     }
 
-    public void markDone() {
-        updateStatus(TaskStatus.DONE);
+    public boolean markInProgress() {
+        return updateStatus(TaskStatus.IN_PROGRESS);
     }
 
-    private void updateStatus(TaskStatus status) {
+    public boolean markDone() {
+        return updateStatus(TaskStatus.DONE);
+    }
+
+    private boolean updateStatus(TaskStatus status) {
+        Objects.requireNonNull(status, "Статус не должен быть null");
+
+        if (this.status == status) {
+            return false;
+        }
+
         this.status = status;
         this.updatedAt = Instant.now();
+
+        return true;
     }
 
     @Override

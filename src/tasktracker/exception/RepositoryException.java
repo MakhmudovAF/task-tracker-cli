@@ -1,6 +1,6 @@
 package tasktracker.exception;
 
-public class RepositoryException extends RuntimeException {
+public class RepositoryException extends TaskTrackerException {
 
     public RepositoryException(String message) {
         super(message);

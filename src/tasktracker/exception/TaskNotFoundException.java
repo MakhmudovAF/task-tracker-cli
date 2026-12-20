@@ -1,6 +1,6 @@
 package tasktracker.exception;
 
-public class TaskNotFoundException extends RuntimeException {
+public class TaskNotFoundException extends TaskTrackerException {
 
     private final long taskId;
 

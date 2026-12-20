@@ -1,6 +1,10 @@
 package tasktracker.repository;
 
-import tasktracker.exception.RepositoryException;
+import tasktracker.exception.IdExhaustedException;
+import tasktracker.exception.StorageCorruptedException;
+import tasktracker.exception.StorageReadException;
+import tasktracker.exception.StorageWriteException;
+import tasktracker.exception.ValidationException;
 import tasktracker.model.Task;
 import tasktracker.model.TaskStorage;
 import tasktracker.util.JsonMapper;
@@ -28,31 +32,53 @@ public class JsonTaskRepository implements TaskRepository {
     }
 
     public JsonTaskRepository(Path filePath, JsonMapper mapper) {
-        this.filePath = Objects.requireNonNull(filePath, "Путь не должен быть null")
-                .toAbsolutePath()
-                .normalize();
+        this.filePath = Objects.requireNonNull(
+                filePath,
+                "Путь не должен быть null"
+        ).toAbsolutePath().normalize();
 
-        this.mapper = Objects.requireNonNull(mapper, "JsonMapper не должен быть null");
-
-        if (this.filePath.getParent() == null) {
-            throw new RepositoryException("Некорректный путь к хранилищу: " + this.filePath);
-        }
+        this.mapper = Objects.requireNonNull(
+                mapper,
+                "JsonMapper не должен быть null"
+        );
 
         initializeStorage();
     }
 
     private void initializeStorage() {
-        try {
-            Files.createDirectories(filePath.getParent());
+        Path parent = filePath.getParent();
 
-            if (Files.notExists(filePath)) {
-                writeStorage(TaskStorage.empty());
-            }
-
-            readStorage();
-        } catch (IOException e) {
-            throw new RepositoryException("Не удалось инициализировать хранилище: " + filePath, e);
+        if (parent == null) {
+            throw new StorageWriteException(
+                    "Некорректный путь к файлу хранилища: " + filePath
+            );
         }
+
+        try {
+            Files.createDirectories(parent);
+        } catch (IOException | SecurityException e) {
+            throw new StorageWriteException(
+                    "Не удалось создать директорию хранилища: " + parent,
+                    e
+            );
+        }
+
+        boolean storageMissing;
+
+        try {
+            storageMissing = Files.notExists(filePath);
+        } catch (SecurityException e) {
+            throw new StorageReadException(
+                    "Не удалось проверить существование хранилища: " + filePath,
+                    e
+            );
+        }
+
+        if (storageMissing) {
+            writeStorage(TaskStorage.empty());
+        }
+
+        readStorage();
     }
 
     @Override
@@ -119,7 +145,7 @@ public class JsonTaskRepository implements TaskRepository {
         long nextId = storage.nextId();
 
         if (nextId == Long.MAX_VALUE) {
-            throw new IllegalStateException("Достигнут предел идентификаторов задач");
+            throw new IdExhaustedException();
         }
 
         writeStorage(new TaskStorage(nextId + 1, storage.tasks()));
@@ -128,14 +154,24 @@ public class JsonTaskRepository implements TaskRepository {
     }
 
     private TaskStorage readStorage() {
-        try {
-            String json = Files.readString(filePath, StandardCharsets.UTF_8);
+        String json;
 
+        try {
+            json = Files.readString(filePath, StandardCharsets.UTF_8);
+        } catch (IOException | SecurityException e) {
+            throw new StorageReadException(
+                    "Не удалось прочитать хранилище: " + filePath,
+                    e
+            );
+        }
+
+        try {
             return mapper.fromJson(json);
-        } catch (IOException e) {
-            throw new RepositoryException("Не удалось прочитать хранилище: " + filePath, e);
-        } catch (IllegalArgumentException e) {
-            throw new RepositoryException("Хранилище содержит некорректные данные: " + filePath, e);
+        } catch (IllegalArgumentException | ValidationException e) {
+            throw new StorageCorruptedException(
+                    "Хранилище содержит некорректные данные: " + filePath,
+                    e
+            );
         }
     }
 
@@ -151,32 +187,51 @@ public class JsonTaskRepository implements TaskRepository {
                     ".tmp"
             );
 
-            Files.writeString(tempFile, json, StandardCharsets.UTF_8);
+            Files.writeString(
+                    tempFile,
+                    json,
+                    StandardCharsets.UTF_8
+            );
 
-            try {
-                Files.move(
-                        tempFile,
-                        filePath,
-                        StandardCopyOption.ATOMIC_MOVE,
-                        StandardCopyOption.REPLACE_EXISTING
-                );
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(
-                        tempFile,
-                        filePath,
-                        StandardCopyOption.REPLACE_EXISTING
-                );
-            }
-        } catch (IOException e) {
-            throw new RepositoryException("Не удалось сохранить хранилище: " + filePath, e);
+            replaceStorage(tempFile);
+        } catch (IOException | SecurityException e) {
+            throw new StorageWriteException(
+                    "Не удалось сохранить хранилище: " + filePath,
+                    e
+            );
         } finally {
-            if (tempFile != null) {
-                try {
-                    Files.deleteIfExists(tempFile);
-                } catch (IOException e) {
-                    System.err.println("Не удалось удалить временный файл: " + tempFile);
-                }
-            }
+            deleteTempFile(tempFile);
+        }
+    }
+
+    private void replaceStorage(Path tempFile) throws IOException {
+        try {
+            Files.move(
+                    tempFile,
+                    filePath,
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING
+            );
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(
+                    tempFile,
+                    filePath,
+                    StandardCopyOption.REPLACE_EXISTING
+            );
+        }
+    }
+
+    private static void deleteTempFile(Path tempFile) {
+        if (tempFile == null) {
+            return;
+        }
+
+        try {
+            Files.deleteIfExists(tempFile);
+        } catch (IOException | SecurityException e) {
+            System.err.println(
+                    "Предупреждение: не удалось удалить временный файл: " + tempFile
+            );
         }
     }
 
